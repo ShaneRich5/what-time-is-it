@@ -1,10 +1,14 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './app.tsx'
+import '@fontsource-variable/archivo/wdth.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './app';
+import { BoardProvider } from './board';
+import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BoardProvider>
+      <App />
+    </BoardProvider>
   </StrictMode>,
-)
+);

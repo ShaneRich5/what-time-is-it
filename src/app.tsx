@@ -1,84 +1,46 @@
-import { Sheet } from "react-modal-sheet";
-import { useEffect, useState } from "react";
-import CountDown from "./countdown";
-import Layout from "./layout";
-import { add, format, transpose } from "date-fns";
-import { tz } from "@date-fns/tz";
-import TimerForm from "./forms/timer-form";
+import { useBoard } from './board-context';
+import { formatDate, formatTime, inZone } from './lib/time';
+import { AddWidgetMenu } from './ui/add-widget-menu';
+import { HomeMenu } from './ui/home-menu';
+import { Notice } from './ui/notice';
+import { PhoneBar } from './ui/phone-bar';
+import { SettingsMenu } from './ui/settings-menu';
+import { ShareMenu } from './ui/share-menu';
+import { TrialBanner } from './ui/trial-banner';
+import { WidgetGrid } from './ui/widget-grid';
 
-const TIMER_INTERVAL = 1000; // every second
-
-const App = () => {
-  const currentTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [isOpenAddModal, setIsOpenAddModal] = useState(false);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentDate(new Date());
-    }, TIMER_INTERVAL);
-
-    return () => {
-      clearInterval(timer);
-    };
-  });
-
+export function App() {
+  const { at, live, home, hour12, widgets, phone, show, resetLayout } = useBoard();
+  const local = inZone(at, home.zone);
   return (
-    <Layout>
-      <div className="card outline-1 border-2 border-black">
-        <div className="card-body">
-          <h2 className="card-title">
-            {format(currentDate, "MMM dd, yyyy")} | {currentTimezone}
-          </h2>
-          <CountDown targetDate={currentDate} />
+    <div className="mx-auto max-w-[1320px] px-3 pb-32 sm:px-5 sm:pb-24">
+      <header className="top-0 z-30 -mx-3 mb-1 bg-(--ground) px-4 py-3 text-(--on-ground) transition-colors duration-600 sm:sticky sm:-mx-5 sm:px-6">
+        <div className="flex min-h-11 items-center gap-2 sm:flex-wrap xl:gap-3">
+          <h1 className="mr-auto shrink-0 text-xl xl:text-2xl font-[680] tracking-tight [font-stretch:112%]">TimeStack</h1>
+          {!phone && (
+            <>
+              <p className="tabular-nums">{live ? 'Showing now' : <><span className="max-xl:hidden">Showing </span>{formatDate(local)}, {formatTime(local, hour12)}</>}</p>
+              {!live && <button type="button" className="button button-strong" onClick={() => show(null)}>Back to now</button>}
+            </>
+          )}
+          <HomeMenu />
+          {!phone && <><AddWidgetMenu /><ShareMenu /></>}
+          <SettingsMenu />
         </div>
-      </div>
-
-      <div className="my-4">
-        <button className="btn" onClick={() => setIsOpenAddModal(true)}>
-          Add
-        </button>
-      </div>
-      <div className="grid grid-cols-3 gap-4">
-        {/* Time in future */}
-        <div className="card outline-1 border-2 border-black">
-          <div className="card-body">
-            <h2 className="card-title">2 hours from now</h2>
-            <CountDown
-              targetDate={add(currentDate, { hours: 2 })}
-              digitsClassNames="text-2xl"
-            />
+      </header>
+      <main>
+        <TrialBanner />
+        <WidgetGrid />
+        {!widgets.length && (
+          <div className="card mx-auto mt-6 max-w-md text-center">
+            <h2>Your board is empty</h2>
+            <p className="mt-2 text-soft">Pick what you need from Add widget, or start again from the usual board.</p>
+            <button type="button" className="button button-strong mt-4" onClick={resetLayout}>Bring back the usual board</button>
           </div>
-        </div>
-        {/* Japan Time */}
-        <div className="card outline-1 border-2 border-black">
-          <div className="card-body">
-            <h2 className="card-title">2 hours from now</h2>
-            <CountDown
-              targetDate={transpose(currentDate, tz("America/Chicago"))}
-              digitsClassNames="text-2xl"
-            />
-          </div>
-        </div>
-      </div>
-
-      <Sheet isOpen={isOpenAddModal} onClose={() => setIsOpenAddModal(false)}>
-        <Sheet.Container>
-          <Sheet.Header />
-          <Sheet.Content>
-            <Sheet.Scroller>
-              <div className="p-4">
-                <h2 className="text-2xl font-bold">Add Countdown</h2>
-                <div className="mt-4">
-                  <TimerForm />
-                </div>
-              </div>
-            </Sheet.Scroller>
-          </Sheet.Content>
-        </Sheet.Container>
-      </Sheet>
-    </Layout>
+        )}
+      </main>
+      {phone && <PhoneBar />}
+      <Notice />
+    </div>
   );
-};
-
-export default App;
+}
