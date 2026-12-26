@@ -1,20 +1,185 @@
 @import 'tailwindcss';
-@plugin "daisyui";
 
 /*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
+  Colour carries meaning here: every place is painted with its own sky, so you can
+  see who's asleep before reading a number. The page itself is your sky.
+  Red is only ever the moment being shown, like the second hand on a station clock.
 */
+/* Spare height handed to a widget. Registered as a length so it can animate. */
+@property --extra {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root {
+  color-scheme: light dark;
+  --glide: 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+  --card: light-dark(#ffffff, #1b1732);
+  --field: light-dark(#f1f0f5, #2a2547);
+  --line: light-dark(#dddae6, #3b355c);
+  --ink: light-dark(#17122b, #f3f1fb);
+  --soft: light-dark(#5a5472, #b3adcc);
+  --hand: light-dark(#d9222a, #ff6b63);
+  --focus: light-dark(#4a3bc4, #a99bff);
+
+  --night: #251d5e;
+  --dawn: #ffc3a3;
+  --day: #97d8fb;
+  --dusk: #f48ba4;
+}
+
+@theme inline {
+  --color-card: var(--card);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-hand: var(--hand);
+  --font-sans: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+}
+
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+  html { background: var(--ground); transition: background-color 0.6s; scrollbar-gutter: stable; }
+  html[data-sky='night'] { --ground: light-dark(#3a3089, #0d0a22); --on-ground: #f5f3ff; }
+  html[data-sky='dawn'] { --ground: light-dark(#ffe2d2, #2c1a22); --on-ground: light-dark(#17122b, #f3f1fb); }
+  html[data-sky='day'] { --ground: light-dark(#cdebfc, #0c2333); --on-ground: light-dark(#17122b, #f3f1fb); }
+  html[data-sky='dusk'] { --ground: light-dark(#fbcbd6, #2a1230); --on-ground: light-dark(#17122b, #f3f1fb); }
+  body { font-family: var(--font-sans); font-size: 16px; line-height: 1.45; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  h2 { font-size: 19px; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+  button, summary, select, [role='option'] { cursor: pointer; }
+  :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+  .sky :focus-visible, header :focus-visible { outline-color: currentColor; }
+}
+
+@layer components {
+  .starting { max-width: 44rem; margin: 0 auto; padding: 24px 20px; }
+  .starting pre { white-space: pre-wrap; font-family: inherit; }
+
+  .card { background: var(--card); border-radius: 22px; padding: 22px; min-width: 0; }
+  .pads { padding-bottom: calc(22px + var(--extra)); }
+
+  /*
+    A widget on the board has three layers. The slot is its place and size, and glides. The pane is its
+    rounded face, and clips. The content is laid out at its final width straight away and dissolves into
+    view, so text never rewraps while the edges are moving.
+  */
+  .board { position: relative; transition: height var(--glide); }
+  .slot { position: absolute; z-index: 1; top: 0; left: 0; transition: transform var(--glide), width var(--glide), height var(--glide), opacity 0.22s ease-out, z-index 0.5s step-end; }
+  .pane { position: absolute; inset: 0; overflow: hidden; border-radius: 22px; background: var(--card); transition: scale 0.25s ease-out, box-shadow 0.25s ease-out, background-color 0.6s; }
+  .pane:has(> .content > .sky-night) { background: var(--night); }
+  .pane:has(> .content > .sky-dawn) { background: var(--dawn); }
+  .pane:has(> .content > .sky-day) { background: var(--day); }
+  .pane:has(> .content > .sky-dusk) { background: var(--dusk); }
+  .content > * { border-radius: 0; transition: --extra var(--glide), background-color 0.6s, color 0.6s; }
+  .slot:has([data-options]) { z-index: 20; transition: transform var(--glide), width var(--glide), height var(--glide); }
+  .slot-held { z-index: 25; transition: none; }
+  .slot-held > .pane { scale: 1.015; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); }
+  .slot-live { z-index: 25; transition: none; }
+  .slot-gone { z-index: 0; opacity: 0; }
+  .slot-gone > .pane { scale: 0.9; }
+  .target { position: absolute; top: 0; left: 0; border: 2px dashed var(--on-ground); border-radius: 22px; opacity: 0.5; transition: transform var(--glide), width var(--glide), height var(--glide); }
+  .board:not([data-ready]), .board:not([data-ready]) *, .board[data-still], .board[data-still] .slot, .board[data-still] .content > * { transition: none !important; }
+
+  .pop { transition: opacity 0.16s ease-out, scale 0.16s ease-out; }
+  .pop[data-closed] { opacity: 0; scale: 0.96; }
+  .options { animation: open 0.16s ease-out; }
+  @keyframes open { from { opacity: 0; scale: 0.94; } }
+  .notice { opacity: 0; translate: 0 24px; transition: opacity 0.25s ease-out, translate var(--glide); }
+  @media (max-width: 639.98px) {
+    .notice { translate: 0 -24px; }
+    .slot { scroll-margin-block: 12px 96px; }
   }
+  .notice-on { pointer-events: auto; opacity: 1; translate: 0 0; }
+  .widget-head { margin: -8px 0 10px; padding: 6px 104px 0 0; min-height: 34px; user-select: none; }
+
+  .controls { position: absolute; top: 10px; right: 10px; display: flex; border-radius: 12px; background: var(--card); color: var(--soft); }
+  .control { display: grid; place-items: center; width: 34px; height: 36px; border-radius: 10px; }
+  .control:hover, .control[aria-expanded='true']:first-child { background: var(--field); color: var(--ink); }
+  @media (hover: hover) {
+    .controls-quiet { opacity: 0; transition: opacity 0.12s; }
+    .slot:hover > .controls-quiet, .controls-quiet:focus-within, .controls-open { opacity: 1; }
+  }
+  @media (max-width: 639.98px) { .widget-head { padding-right: 48px; } }
+  @media (hover: none) {
+    .control { width: 40px; height: 40px; }
+    /* Two clocks fit side by side on a phone, so theirs folds into the one handle. */
+    .controls-quiet .control-extra { display: none; }
+  }
+  /* On a phone a widget has one button. The others come out while arranging. */
+  .phone-open { position: absolute; inset: 0; border-radius: 22px; color: var(--soft); }
+  .phone-fold { position: absolute; top: 12px; right: 10px; width: 44px; height: 44px; border-radius: 12px; color: var(--soft); }
+  .slot:has(> .pane > .content > .sky) > .phone-fold { background: var(--card); }
+  .phone-arrow { position: absolute; top: 12px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; }
+  .phone-fold > .phone-arrow { inset: 0; }
+  .controls-side, .controls-below { animation: appear 0.3s ease-out; }
+  .controls-side .control, .controls-below .control { width: 44px; height: 44px; }
+  .controls-side { top: 14px; }
+  .controls-below { top: auto; left: 10px; bottom: 10px; justify-content: space-between; }
+  .controls-below .control[aria-pressed='true'] { background: var(--ink); color: var(--card); }
+  @keyframes appear { from { opacity: 0; } }
+  .phone-bar { position: fixed; z-index: 40; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 10px 10px max(10px, env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+  .bar-button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 52px; min-height: 48px; padding: 4px 6px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+  .bar-button:hover, .bar-button[data-open] { background: var(--field); }
+
+  .option { min-height: 40px; padding: 0 12px; border-radius: 9px; text-align: left; }
+  .option:hover { background: var(--field); }
+  .step { display: grid; place-items: center; width: 44px; height: 40px; border-radius: 9px; background: var(--field); font-size: 20px; }
+  .step:hover { background: var(--line); }
+  .step:disabled { opacity: 0.4; cursor: default; }
+
+  .stretch { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; cursor: nwse-resize; touch-action: none; }
+  .stretch::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 13px; height: 13px; border: solid var(--soft); border-width: 0 3px 3px 0; border-bottom-right-radius: 12px; opacity: 0.45; }
+  .slot:hover > .stretch::after, html[data-busy='stretching'] .stretch::after { opacity: 1; }
+  .slot:has(> .pane > .content > .sky) > .stretch::after { border-color: #17122b; }
+  .slot:has(> .pane > .content > .sky-night) > .stretch::after { border-color: #cfc8ff; }
+  html[data-busy] { user-select: none; -webkit-user-select: none; }
+  html[data-busy='moving'] * { cursor: grabbing !important; }
+  html[data-busy='stretching'] * { cursor: nwse-resize !important; }
+
+  .sky { position: relative; overflow: hidden; min-width: 0; isolation: isolate; color: #17122b; transition: background-color 0.6s, color 0.6s; }
+  .sky-night { background: var(--night); color: #f5f3ff; }
+  .sky-dawn { background: var(--dawn); }
+  .sky-day { background: var(--day); }
+  .sky-dusk { background: var(--dusk); }
+  .disc { position: absolute; z-index: -1; border-radius: 50%; translate: -50% 0; transition: left 0.6s cubic-bezier(0.32, 0.72, 0, 1), top 0.6s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.6s; }
+
+  .clock { font-stretch: 112%; font-weight: 620; font-variant-numeric: tabular-nums; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+
+  .field { height: 44px; width: 100%; min-width: 0; padding: 0 12px; border-radius: 10px; background: var(--field); color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+  select.field { appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%); background-size: 6px 6px; background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%; background-repeat: no-repeat; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; background: var(--field); color: var(--ink); white-space: nowrap; }
+  .button:hover { background: var(--line); }
+  .button-strong { background: var(--ink); color: var(--card); }
+  .button-strong:hover { background: var(--ink); opacity: 0.88; }
+  .chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--soft); font-size: 14px; font-weight: 550; }
+  .chip[aria-pressed='true'] { background: var(--ink); color: var(--card); box-shadow: none; }
+  @media (pointer: coarse) { .chip { min-height: 44px; border-radius: 22px; } }
+
+  .segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--field); }
+  .segments button { min-height: 38px; padding: 0 12px; border-radius: 9px; font-weight: 550; color: var(--soft); }
+  .segments button[aria-pressed='true'] { background: var(--card); color: var(--ink); }
+
+  /* The day ribbon. The label column sits beside the ribbons, or above them on a phone. */
+  .ribbons { --label: 0px; position: relative; display: grid; gap: 8px; }
+  .ribbons .overlay { position: absolute; inset: 0 0 0 var(--label); pointer-events: none; }
+  .ribbon-row { display: grid; gap: 4px 12px; align-items: center; }
+  .ribbon { position: relative; height: calc(44px + var(--extra) / var(--rows)); border-radius: 6px; overflow: hidden; }
+  .ribbon > * { position: absolute; top: 0; bottom: 0; }
+  .ribbon > .work { top: 9px; bottom: 9px; border-radius: 5px; background: #fff; color: #17122b; font-size: 13px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ribbon > .off { background: repeating-linear-gradient(-45deg, #ffffff 0 5px, #e3dfee 5px 8px); }
+  @container (min-width: 36rem) {
+    .ribbons { --label: 172px; }
+    .ribbon-row { grid-template-columns: 160px minmax(0, 1fr); }
+  }
+
+  .scrub { appearance: none; display: block; width: calc(100% + 28px); margin: 0 -14px; height: 44px; background: transparent; cursor: ew-resize; touch-action: pan-y; }
+  .scrub::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+  .scrub::-moz-range-track { height: 6px; background: transparent; }
+  .scrub::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--hand); border: 4px solid var(--card); box-shadow: 0 0 0 2px var(--hand); }
+  .scrub::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--hand); border: 4px solid var(--card); box-shadow: 0 0 0 2px var(--hand); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
